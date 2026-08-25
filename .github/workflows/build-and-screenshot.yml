@@ -1,0 +1,40 @@
+name: Compilar y capturar pantalla
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Instalar XcodeGen
+        run: brew install xcodegen
+
+      - name: Generar el proyecto Xcode (project.yml -> .xcodeproj)
+        run: xcodegen generate
+
+      - name: Compilar para el simulador de iOS
+        run: |
+          xcodebuild build \
+            -project QuePersonajeEres.xcodeproj \
+            -scheme QuePersonajeEres \
+            -destination 'platform=iOS Simulator,name=iPhone 16' \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO
+
+      - name: Instalar y abrir la app en el simulador
+        run: |
+          xcrun simctl boot "iPhone 16" || true
+          xcrun simctl install booted build/Build/Products/Debug-iphonesimulator/QuePersonajeEres.app
+          xcrun simctl launch booted com.bstn.quepersonajeeres
+          sleep 3
+          xcrun simctl io booted screenshot screenshot.png
+
+      - name: Subir captura de pantalla como evidencia
+        uses: actions/upload-artifact@v4
+        with:
+          name: captura-app
+          path: screenshot.png
